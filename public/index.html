@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generar PDF</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #f3f4f6;
+      color: #111827;
+    }
+    .card {
+      width: 100%;
+      max-width: 380px;
+      background: #fff;
+      padding: 32px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    }
+    h1 { margin: 0 0 24px; font-size: 1.4rem; }
+    label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 1rem;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      margin-bottom: 18px;
+    }
+    input:focus { outline: 2px solid #2563eb; border-color: transparent; }
+    #captcha { margin-bottom: 18px; min-height: 78px; }
+    button {
+      width: 100%;
+      padding: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      background: #2563eb;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:disabled { background: #9ca3af; cursor: not-allowed; }
+    .mensaje { margin-top: 14px; font-size: 0.9rem; min-height: 1.2em; }
+    .error { color: #b91c1c; }
+    .ok { color: #15803d; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Generar PDF</h1>
+    <form id="formulario" novalidate>
+      <label for="nombre">Nombre</label>
+      <input id="nombre" name="nombre" type="text" maxlength="100" required autocomplete="name" />
+
+      <label for="fecha">Fecha de nacimiento</label>
+      <input id="fecha" name="fecha" type="date" min="1900-01-01" required />
+
+      <div id="captcha"></div>
+
+      <button id="boton" type="submit" disabled>Descargar PDF</button>
+      <p id="mensaje" class="mensaje" role="status"></p>
+    </form>
+  </main>
+
+  <script>
+    const form = document.getElementById('formulario');
+    const boton = document.getElementById('boton');
+    const mensaje = document.getElementById('mensaje');
+    const inputFecha = document.getElementById('fecha');
+    let widgetId = null;
+
+    // No permitir fechas futuras
+    const hoy = new Date();
+    inputFecha.max = new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+    function mostrar(texto, tipo) {
+      mensaje.textContent = texto;
+      mensaje.className = 'mensaje ' + (tipo || '');
+    }
+
+    function reiniciarCaptcha() {
+      boton.disabled = true;
+      if (widgetId !== null) grecaptcha.reset(widgetId);
+    }
+
+    // Llamado por el script de Google cuando termina de cargar
+    window.onRecaptchaLoad = async function () {
+      try {
+        const resp = await fetch('/api/config');
+        const { siteKey } = await resp.json();
+        widgetId = grecaptcha.render('captcha', {
+          sitekey: siteKey,
+          callback: () => { boton.disabled = false; mostrar(''); },
+          'expired-callback': () => { boton.disabled = true; mostrar('El captcha expiró, resuélvelo de nuevo.', 'error'); },
+          'error-callback': () => { boton.disabled = true; mostrar('Error cargando el captcha.', 'error'); },
+        });
+      } catch (e) {
+        mostrar('No se pudo cargar el captcha.', 'error');
+      }
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const nombre = document.getElementById('nombre').value.trim();
+      const fechaNacimiento = inputFecha.value;
+      const token = widgetId !== null ? grecaptcha.getResponse(widgetId) : '';
+
+      if (!nombre || !fechaNacimiento) {
+        mostrar('Completa el nombre y la fecha de nacimiento.', 'error');
+        return;
+      }
+      if (!token) {
+        mostrar('Debes resolver el captcha para descargar el PDF.', 'error');
+        return;
+      }
+
+      boton.disabled = true;
+      mostrar('Generando PDF...');
+
+      try {
+        const resp = await fetch('/api/pdf', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nombre, fechaNacimiento, token }),
+        });
+
+        if (!resp.ok) {
+          const data = await resp.json().catch(() => ({}));
+          mostrar(data.error || 'No se pudo generar el PDF.', 'error');
+          return;
+        }
+
+        const blob = await resp.blob();
+        const disposicion = resp.headers.get('Content-Disposition') || '';
+        const coincidencia = disposicion.match(/filename="([^"]+)"/);
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = coincidencia ? coincidencia[1] : 'datos.pdf';
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+        URL.revokeObjectURL(url);
+        mostrar('PDF descargado correctamente.', 'ok');
+      } catch (err) {
+        mostrar('Error de conexión con el servidor.', 'error');
+      } finally {
+        // Cada token de captcha sirve una sola vez
+        reiniciarCaptcha();
+      }
+    });
+  </script>
+  <script src="https://www.google.com/recaptcha/api.js?onload=onRecaptchaLoad&render=explicit&hl=es" async defer></script>
+</body>
+</html>

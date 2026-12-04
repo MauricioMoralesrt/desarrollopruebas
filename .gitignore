@@ -1,0 +1,30 @@
+# Dependencias (se reinstalan con npm install)
+node_modules/
+
+# Variables de entorno y claves (NO subir)
+.env
+.env.*
+!.env.example
+keycaptcha*
+*.key
+*.pem
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Archivos del sistema / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Configuración local de Claude Code
+.claude/
+
+# Archivos temporales / generados
+*.tmp
+*.pdf
