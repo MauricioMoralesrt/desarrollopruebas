@@ -4,6 +4,7 @@
   "private": true,
   "description": "Formulario simple que genera un PDF con nombre y fecha de nacimiento, protegido con reCAPTCHA v2",
   "main": "server.js",
+  "type": "commonjs",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js"
   },

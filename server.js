@@ -9,11 +9,10 @@ const SITE_KEY = process.env.RECAPTCHA_SITE_KEY;
 const SECRET_KEY = process.env.RECAPTCHA_SECRET_KEY;
 
 if (!SITE_KEY || !SECRET_KEY) {
-  console.error(
-    '[ERROR] Faltan RECAPTCHA_SITE_KEY y/o RECAPTCHA_SECRET_KEY.\n' +
-      'Copia .env.example como .env y coloca tus claves de https://www.google.com/recaptcha/admin'
+  throw new Error(
+    'Faltan RECAPTCHA_SITE_KEY y/o RECAPTCHA_SECRET_KEY. ' +
+      'En local: colócalas en .env. En Vercel: Settings → Environment Variables.'
   );
-  process.exit(1);
 }
 
 const app = express();
@@ -132,6 +131,11 @@ app.post('/api/pdf', async (req, res) => {
   doc.end();
 });
 
-app.listen(PORT, () => {
-  console.log(`Servidor listo en http://localhost:${PORT}`);
-});
+// En local (npm start) se levanta el servidor; en Vercel se usa la app exportada
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Servidor listo en http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;
