@@ -28,3 +28,6 @@ desktop.ini
 # Archivos temporales / generados
 *.tmp
 *.pdf
+
+# Vercel
+.vercel
