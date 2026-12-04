@@ -25,9 +25,17 @@ desktop.ini
 # Configuración local de Claude Code
 .claude/
 
+# Python
+__pycache__/
+*.pyc
+practicas/descargas/
+
 # Archivos temporales / generados
 *.tmp
 *.pdf
 
 # Vercel
 .vercel
+
+# Perfil persistente de Chrome del scraper (cookies)
+practicas/perfil_chrome/
